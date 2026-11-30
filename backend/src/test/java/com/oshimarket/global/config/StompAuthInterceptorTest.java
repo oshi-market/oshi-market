@@ -122,6 +122,23 @@ class StompAuthInterceptorTest {
                 .isInstanceOf(MessageDeliveryException.class);
     }
 
+    @Test
+    void MESSAGE_프레임을_클라이언트가_보내면_거절한다() {
+        Message<byte[]> msg = withSession(StompCommand.MESSAGE, "/sub/chat/" + OTHER_ROOM);
+        assertThatThrownBy(() -> interceptor.preSend(msg, channel))
+                .isInstanceOf(MessageDeliveryException.class);
+    }
+
+    @Test
+    void UNSUBSCRIBE와_DISCONNECT는_허용한다() {
+        Message<byte[]> unsubscribe = withSession(StompCommand.UNSUBSCRIBE, null);
+        Message<byte[]> disconnect = withSession(StompCommand.DISCONNECT, null);
+
+        assertThat(interceptor.preSend(unsubscribe, channel)).isSameAs(unsubscribe);
+        assertThat(interceptor.preSend(disconnect, channel)).isSameAs(disconnect);
+    }
+
+
     private Message<byte[]> send(String destination) {
         return withSession(StompCommand.SEND, destination);
     }
