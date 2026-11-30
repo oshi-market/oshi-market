@@ -3,6 +3,7 @@ package com.oshimarket.global.config;
 import com.oshimarket.global.security.JwtTokenProvider;
 import io.jsonwebtoken.JwtException;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -30,6 +31,14 @@ public class StompAuthInterceptor implements ChannelInterceptor {
     private static final Pattern CHAT_TOPIC = Pattern.compile("^/sub/chat/(\\d+)$");
     private static final String ERROR_QUEUE = "/user/queue/errors";
     private static final String APP_PREFIX = "/pub/";
+    private static final Set<StompCommand> ALLOWED_COMMANDS = Set.of(
+            StompCommand.CONNECT,
+            StompCommand.STOMP,
+            StompCommand.SUBSCRIBE,
+            StompCommand.SEND,
+            StompCommand.UNSUBSCRIBE,
+            StompCommand.DISCONNECT
+    );
 
     private final JwtTokenProvider jwtTokenProvider;
     /** (chatRoomId, memberId) → 참여자인지. ChatService#isParticipant를 넘긴다 (설정 클래스가 서비스에 직접 묶이지 않게). */
@@ -45,6 +54,13 @@ public class StompAuthInterceptor implements ChannelInterceptor {
         StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
         if (accessor == null) {
             return message;
+        }
+        StompCommand command = accessor.getCommand();
+        if (command == null) {
+            return message;
+        }
+        if (!ALLOWED_COMMANDS.contains(command)) {
+            throw new MessageDeliveryException("허용하지 않는 STOMP 명령입니다: " + command);
         }
         if (StompCommand.CONNECT.equals(accessor.getCommand()) || StompCommand.STOMP.equals(accessor.getCommand())) {
             authenticate(accessor);
